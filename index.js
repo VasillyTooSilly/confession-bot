@@ -117,18 +117,26 @@ client.on('interactionCreate', async interaction => {
       `💬 **Anonymous confession #${number}:** ${confession}`
     );
 
-    // Send log to admins
-    if (adminLogChannelId) {
-      const logChannel = await client.channels.fetch(adminLogChannelId);
-      await logChannel.send(
-        `🕵️ **Confession #${number}** from <@${interaction.user.id}>:\n${confession}`
-      );
-    }
+   const { EmbedBuilder } = require('discord.js');
 
-    await interaction.reply({
-      content: `✅ Your confession #${number} has been sent anonymously!`,
-      ephemeral: true,
-    });
+// ...
+
+// Send log to admins
+if (adminLogChannelId) {
+  const logChannel = await client.channels.fetch(adminLogChannelId);
+
+  const logEmbed = new EmbedBuilder()
+    .setTitle(`🕵️ Confession #${number}`)
+    .addFields(
+      { name: 'Sender', value: `${interaction.user.tag}`, inline: true },
+      { name: 'Message', value: confession }
+    )
+    .setColor('Random')
+    .setTimestamp();
+
+  await logChannel.send({ embeds: [logEmbed] });
+}
+
   }
 });
 
