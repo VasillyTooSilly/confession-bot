@@ -43,7 +43,7 @@ const commands = [
     ),
 ].map(command => command.toJSON());
 
-// Register commands globally
+/* Register commands globally
 const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
 (async () => {
   try {
@@ -57,6 +57,9 @@ const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     console.error('❌ Error registering commands:', error);
   }
 })();
+
+*/
+
 
 // When bot is online
 client.once('ready', () => {
