@@ -3,15 +3,13 @@ const fs = require('fs');
 const {
   Client,
   GatewayIntentBits,
-  REST,
-  Routes,
   SlashCommandBuilder,
   PermissionFlagsBits,
 } = require('discord.js');
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
-// Load or create config file
+// Load config file
 let config = {};
 if (fs.existsSync('./config.json')) {
   config = JSON.parse(fs.readFileSync('./config.json', 'utf8'));
@@ -19,7 +17,7 @@ if (fs.existsSync('./config.json')) {
   fs.writeFileSync('./config.json', JSON.stringify({}, null, 2));
 }
 
-// Slash commands
+// Define slash commands
 const commands = [
   new SlashCommandBuilder()
     .setName('setconfessionchannel')
@@ -30,7 +28,18 @@ const commands = [
         .setDescription('Select the confession channel')
         .setRequired(true)
     )
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild), // only admins can run this
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+
+  new SlashCommandBuilder()
+    .setName('setadminlogchannel')
+    .setDescription('Set the admin log channel for confessions')
+    .addChannelOption(option =>
+      option
+        .setName('channel')
+        .setDescription('Select the admin log channel')
+        .setRequired(true)
+    )
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
   new SlashCommandBuilder()
     .setName('confess')
@@ -41,56 +50,54 @@ const commands = [
         .setDescription('Write your confession')
         .setRequired(true)
     ),
-].map(command => command.toJSON());
+];
 
-/* Register commands globally
-const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-(async () => {
-  try {
-    console.log('Registering slash commands...');
-    await rest.put(
-      Routes.applicationCommands(process.env.CLIENT_ID),
-      { body: commands }
-    );
-    console.log('✅ Commands registered globally');
-  } catch (error) {
-    console.error('❌ Error registering commands:', error);
-  }
-})();
-
-*/
-
-
-// When bot is online
-client.once('ready', () => {
+// Register commands once when bot is ready
+client.once('ready', async () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
+  const data = commands.map(c => c.toJSON());
+  await client.application.commands.set(data);
+  console.log('✅ Slash commands synced.');
 });
 
-// Command handler
+// Handle commands
 client.on('interactionCreate', async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
   const guildId = interaction.guild.id;
+  if (!config[guildId]) config[guildId] = {};
 
   // /setconfessionchannel
   if (interaction.commandName === 'setconfessionchannel') {
     const channel = interaction.options.getChannel('channel');
-    config[guildId] = channel.id;
-
+    config[guildId].confessionChannel = channel.id;
     fs.writeFileSync('./config.json', JSON.stringify(config, null, 2));
 
     await interaction.reply({
       content: `✅ Confession channel set to ${channel}.`,
       ephemeral: true,
     });
-    return;
+  }
+
+  // /setadminlogchannel
+  else if (interaction.commandName === 'setadminlogchannel') {
+    const channel = interaction.options.getChannel('channel');
+    config[guildId].adminLogChannel = channel.id;
+    fs.writeFileSync('./config.json', JSON.stringify(config, null, 2));
+
+    await interaction.reply({
+      content: `✅ Admin log channel set to ${channel}.`,
+      ephemeral: true,
+    });
   }
 
   // /confess
-  if (interaction.commandName === 'confess') {
+  else if (interaction.commandName === 'confess') {
     const confession = interaction.options.getString('message');
+    const confessionChannelId = config[guildId].confessionChannel;
+    const adminLogChannelId = config[guildId].adminLogChannel;
 
-    if (!config[guildId]) {
+    if (!confessionChannelId) {
       await interaction.reply({
         content:
           '❌ Confession channel not set! Ask an admin to use `/setconfessionchannel` first.',
@@ -99,11 +106,27 @@ client.on('interactionCreate', async interaction => {
       return;
     }
 
-    const confessionChannel = await client.channels.fetch(config[guildId]);
-    await confessionChannel.send(`💬 **Anonymous confession:** ${confession}`);
+    // Generate confession number
+    if (!config[guildId].counter) config[guildId].counter = 1;
+    const number = config[guildId].counter++;
+
+    fs.writeFileSync('./config.json', JSON.stringify(config, null, 2));
+
+    const confessionChannel = await client.channels.fetch(confessionChannelId);
+    await confessionChannel.send(
+      `💬 **Anonymous confession #${number}:** ${confession}`
+    );
+
+    // Send log to admins
+    if (adminLogChannelId) {
+      const logChannel = await client.channels.fetch(adminLogChannelId);
+      await logChannel.send(
+        `🕵️ **Confession #${number}** from <@${interaction.user.id}>:\n${confession}`
+      );
+    }
 
     await interaction.reply({
-      content: '✅ Your confession has been sent anonymously!',
+      content: `✅ Your confession #${number} has been sent anonymously!`,
       ephemeral: true,
     });
   }
