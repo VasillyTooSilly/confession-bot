@@ -92,10 +92,16 @@ client.on('interactionCreate', async interaction => {
   }
 
   // /confess
-  else if (interaction.commandName === 'confess') {
-    const confession = interaction.options.getString('message');
-    const confessionChannelId = config[guildId].confessionChannel;
-    const adminLogChannelId = config[guildId].adminLogChannel;
+    else if (interaction.commandName === 'confess') {
+      
+        // 🕒 Tell Discord you're working on it (prevents timeout)
+    await interaction.deferReply({ ephemeral: true });
+  
+      const confession = interaction.options.getString('message');
+ 
+      const confessionChannelId = config[guildId].confessionChannel;
+ 
+      const adminLogChannelId = config[guildId].adminLogChannel;
 
     if (!confessionChannelId) {
       await interaction.reply({
@@ -136,6 +142,11 @@ if (adminLogChannelId) {
 
   await logChannel.send({ embeds: [logEmbed] });
 }
+
+await interaction.editReply({
+  content: `✅ Your confession #${number} has been sent anonymously!`,
+});
+
 
   }
 });
