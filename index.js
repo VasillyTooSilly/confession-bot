@@ -98,9 +98,7 @@ client.on('interactionCreate', async interaction => {
     await interaction.deferReply({ ephemeral: true });
   
       const confession = interaction.options.getString('message');
- 
       const confessionChannelId = config[guildId].confessionChannel;
- 
       const adminLogChannelId = config[guildId].adminLogChannel;
 
     if (!confessionChannelId) {
@@ -143,12 +141,12 @@ if (adminLogChannelId) {
   await logChannel.send({ embeds: [logEmbed] });
 }
 
-await interaction.editReply({
-  content: `✅ Your confession #${number} has been sent anonymously!`,
-});
-
-
-  }
+  // ✅ Add this reply so the interaction closes properly
+  await interaction.reply({
+    content: `✅ Your confession #${number} has been sent anonymously.`,
+    ephemeral: true,
+  });
+}
 });
 
 client.login(process.env.TOKEN);
