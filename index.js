@@ -92,61 +92,56 @@ client.on('interactionCreate', async interaction => {
   }
 
   // /confess
-    else if (interaction.commandName === 'confess') {
-      
-        // 🕒 Tell Discord you're working on it (prevents timeout)
-    await interaction.deferReply({ ephemeral: true });
-  
-      const confession = interaction.options.getString('message');
-      const confessionChannelId = config[guildId].confessionChannel;
-      const adminLogChannelId = config[guildId].adminLogChannel;
+   else if (interaction.commandName === 'confess') {
+  // 🕒 Tell Discord you're working on it (prevents timeout)
+  await interaction.deferReply({ ephemeral: true });
 
-    if (!confessionChannelId) {
-      await interaction.reply({
-        content:
-          '❌ Confession channel not set! Ask an admin to use `/setconfessionchannel` first.',
-        ephemeral: true,
-      });
-      return;
-    }
+  const confession = interaction.options.getString('message');
+  const confessionChannelId = config[guildId].confessionChannel;
+  const adminLogChannelId = config[guildId].adminLogChannel;
 
-    // Generate confession number
-    if (!config[guildId].counter) config[guildId].counter = 1;
-    const number = config[guildId].counter++;
+  if (!confessionChannelId) {
+    await interaction.editReply({
+      content:
+        '❌ Confession channel not set! Ask an admin to use `/setconfessionchannel` first.',
+    });
+    return;
+  }
 
-    fs.writeFileSync('./config.json', JSON.stringify(config, null, 2));
+  // Generate confession number
+  if (!config[guildId].counter) config[guildId].counter = 1;
+  const number = config[guildId].counter++;
 
-    const confessionChannel = await client.channels.fetch(confessionChannelId);
-    await confessionChannel.send(
-      `💬 **Anonymous confession #${number}:** ${confession}`
-    );
+  fs.writeFileSync('./config.json', JSON.stringify(config, null, 2));
 
-   const { EmbedBuilder } = require('discord.js');
+  const confessionChannel = await client.channels.fetch(confessionChannelId);
+  await confessionChannel.send(
+    `💬 **Anonymous confession #${number}:** ${confession}`
+  );
 
-// ...
+  // Send log to admins
+  const { EmbedBuilder } = require('discord.js');
+  if (adminLogChannelId) {
+    const logChannel = await client.channels.fetch(adminLogChannelId);
 
-// Send log to admins
-if (adminLogChannelId) {
-  const logChannel = await client.channels.fetch(adminLogChannelId);
+    const logEmbed = new EmbedBuilder()
+      .setTitle(`🕵️ Confession #${number}`)
+      .addFields(
+        { name: 'Sender', value: `${interaction.user.tag}`, inline: true },
+        { name: 'Message', value: confession }
+      )
+      .setColor('Random')
+      .setTimestamp();
 
-  const logEmbed = new EmbedBuilder()
-    .setTitle(`🕵️ Confession #${number}`)
-    .addFields(
-      { name: 'Sender', value: `${interaction.user.tag}`, inline: true },
-      { name: 'Message', value: confession }
-    )
-    .setColor('Random')
-    .setTimestamp();
+    await logChannel.send({ embeds: [logEmbed] });
+  }
 
-  await logChannel.send({ embeds: [logEmbed] });
-}
-
-  // ✅ Add this reply so the interaction closes properly
-  await interaction.reply({
+  // ✅ Close the deferred reply properly
+  await interaction.editReply({
     content: `✅ Your confession #${number} has been sent anonymously.`,
-    ephemeral: true,
   });
 }
+
 });
 
 client.login(process.env.TOKEN);
